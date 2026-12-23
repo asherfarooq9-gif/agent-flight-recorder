@@ -1,0 +1,47 @@
+x-server: &server
+  build: .
+  image: agent-flight-recorder:local
+  environment: &environment
+    AFR_DATABASE_URL: postgresql://afr:${POSTGRES_PASSWORD:?copy .env.example to .env first}@db:5432/afr
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db:
+    image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    environment:
+      POSTGRES_USER: afr
+      POSTGRES_DB: afr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env first}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U afr -d afr"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    <<: *server
+    command: ["afr", "migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  server:
+    <<: *server
+    environment:
+      <<: *environment
+      AFR_INGEST_KEY: ${AFR_INGEST_KEY:?}
+      AFR_READ_KEY: ${AFR_READ_KEY:?}
+      AFR_SIGNATURE_KEY: ${AFR_SIGNATURE_KEY:?}
+      AFR_RETENTION_DAYS: ${AFR_RETENTION_DAYS:-30}
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+volumes:
+  db:

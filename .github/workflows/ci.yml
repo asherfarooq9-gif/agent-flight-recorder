@@ -1,0 +1,172 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - &uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.14.0", enable-cache: true }
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: uv sync --locked --all-extras
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+        env: &no_browser { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }
+      - run: npm run typecheck
+        working-directory: web
+      - run: npm run lint
+        working-directory: web
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+        env: { POSTGRES_PASSWORD: test-only }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:test-only@127.0.0.1:5432/postgres
+    steps:
+      - *checkout
+      - *uv
+      - *node
+      - run: uv sync --locked --all-extras
+      - run: uv run pytest
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+        env: *no_browser
+      - run: npm test
+        working-directory: web
+
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *uv
+      - *node
+      - name: Known vulnerabilities in Python packages
+        run: |
+          uv export --locked --all-extras --no-emit-project --quiet -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.10.1 --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+      - name: Known vulnerabilities in npm packages
+        run: npm audit --audit-level=moderate
+        working-directory: web
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Scan the whole history for secrets
+        run: >-
+          docker run --rm -v "$PWD:/repo"
+          zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --verbose --no-banner
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          tags: agent-flight-recorder:local
+          outputs: type=docker,dest=/tmp/image.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: image, path: /tmp/image.tar, retention-days: 1 }
+
+  e2e:
+    needs: [image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - *checkout
+      - *uv
+      - *node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: image, path: /tmp }
+      - name: Start the stack the way the README says
+        run: |
+          docker load --input /tmp/image.tar
+          cp .env.example .env
+          grep -E '^[A-Z]' .env >> "$GITHUB_ENV"
+          docker compose up --detach --no-build --wait server
+          test "$(docker compose exec -T server id -u)" = 10001
+      - run: uv sync --locked --all-extras
+      - name: Record the released, the equivalent and the worse agent version
+        run: |
+          mkdir -p ci-reports
+          for version in 1.0.0 1.1.0 2.0.0; do
+            uv run afr demo-suite --agent-version "$version" --trials 5
+          done
+      - name: The equivalent version passes the gate
+        run: >-
+          uv run afr gate --agent support-desk --baseline 1.0.0 --candidate 1.1.0
+          --json ci-reports/gate_equivalent.json
+      - name: The worse version is blocked by the gate
+        run: |
+          code=0
+          uv run afr gate --agent support-desk --baseline 1.0.0 --candidate 2.0.0 \
+            --json ci-reports/gate_worse.json || code=$?
+          echo "gate exit code: $code"
+          test "$code" -eq 1
+      - name: Use the dashboard in a real browser
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps --only-shell chromium
+          npm run e2e
+      - name: Losing the database is reported, and the server recovers by itself
+        run: |
+          status() { curl -s -o /dev/null -w '%{http_code}' "$AFR_URL/$1"; }
+          wait_for() { for _ in $(seq 40); do test "$(status readyz)" = "$1" && return; sleep 1; done; return 1; }
+          docker compose stop db
+          wait_for 503
+          test "$(status healthz)" = 200
+          docker compose start db
+          wait_for 200
+          uv run afr gate --agent support-desk --baseline 1.0.0 --candidate 1.1.0
+      - name: Measure ingest throughput
+        run: uv run python scripts/bench_ingest.py --out ci-reports/ingest_benchmark.json
+      - name: Server log
+        if: failure()
+        run: docker compose logs --tail 80
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence
+          path: |
+            ci-reports/
+            web/screenshots/
+            web/playwright-report/

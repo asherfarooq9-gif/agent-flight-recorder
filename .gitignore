@@ -16,3 +16,4 @@ web/test-results/
 web/playwright-report/
 web/screenshots/
 *.tsbuildinfo
+ci-reports/
