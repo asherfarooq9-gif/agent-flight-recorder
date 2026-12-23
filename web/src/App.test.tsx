@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -111,6 +111,14 @@ describe("with a key", () => {
       expect(last?.get("version")).toBe("1.0.0");
       expect(last?.get("flagged")).toBe("true");
     });
+  });
+
+  test("a filter control never flips back while the address changes", async () => {
+    stubApi(normal);
+    open("");
+    const box = await screen.findByLabelText("Only runs with findings");
+    fireEvent.click(box);
+    expect(box).toBeChecked();
   });
 
   test("older runs are added below", async () => {

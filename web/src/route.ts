@@ -23,8 +23,11 @@ export function buildHash(page: string, values: Record<string, string> = {}): st
   return `#/${page}${query ? `?${query}` : ""}`;
 }
 
+/** Setting location.hash would announce the change later, and a controlled checkbox or select would
+ * show its old value until then. Announcing it now keeps the click and the new state together. */
 export function navigate(hash: string): void {
-  window.location.hash = hash;
+  window.history.pushState(null, "", hash);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
 function subscribe(onChange: () => void): () => void {
