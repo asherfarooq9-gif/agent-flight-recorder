@@ -63,7 +63,8 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
+pythonpath = ["scripts"]
+addopts = "-q --strict-markers --cov --cov-report=term:skip-covered"
 markers = ["integration: needs the running container stack (CI only)"]
 filterwarnings = ["error::DeprecationWarning:agent_flight_recorder.*"]
 

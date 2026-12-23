@@ -1,6 +1,6 @@
 """Measure ingest throughput over real HTTP into real PostgreSQL.
 
-    uv run python scripts/bench_ingest.py --out reports/ingest_benchmark.json
+    uv run python scripts/bench_ingest.py
 
 Needs a running server: AFR_URL and AFR_INGEST_KEY. The load generator shares the machine with the
 server and the database, so this is a lower bound for that machine.
@@ -81,7 +81,7 @@ def main() -> None:
     parser.add_argument("--batches", type=int, default=200)
     parser.add_argument("--runs-per-batch", type=int, default=64)
     parser.add_argument("--clients", type=int, default=4)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--out", type=Path, default=Path("out/ingest_benchmark.json"))
     args = parser.parse_args()
     bodies = [build_batch(args.runs_per_batch) for _ in range(args.batches)]
     headers = {
@@ -116,6 +116,7 @@ def main() -> None:
         "machine": f"{platform.system()} {platform.machine()}, {os.cpu_count()} CPUs",
         "where": os.environ.get("GITHUB_RUN_ID", "local"),
     }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
     if stored != sent:

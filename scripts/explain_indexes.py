@@ -1,6 +1,6 @@
 """Show what each index buys, on synthetic rows, using the application's own queries.
 
-    uv run python scripts/explain_indexes.py --out reports/explain.md
+    uv run python scripts/explain_indexes.py
 
 Needs AFR_DATABASE_URL. Works in its own schema, `afr_explain`, and removes it afterwards.
 """
@@ -112,7 +112,7 @@ def compare_retention(connection: psycopg.Connection[Any], start: datetime) -> l
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--out", type=Path, default=Path("out/explain.md"))
     args = parser.parse_args()
     url = make_conninfo(os.environ["AFR_DATABASE_URL"], options=f"-c search_path={SCHEMA}")
     start = datetime(2026, 1, 1, tzinfo=UTC)
@@ -135,9 +135,10 @@ def main() -> None:
         "",
         f"PostgreSQL {version.split()[0]}, {RUNS:,} synthetic runs, {RUNS * SPANS_PER_RUN:,} "
         f"synthetic spans over {DAYS} daily partitions, warm cache.",
-        "Made by `uv run python scripts/explain_indexes.py --out reports/explain.md`.",
+        "Made by `uv run python scripts/explain_indexes.py`.",
         "",
     ]
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join([*intro, *body]), encoding="utf-8", newline="\n")
     print("\n".join(body[:6]))
 

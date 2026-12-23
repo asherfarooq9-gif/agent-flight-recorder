@@ -1,9 +1,13 @@
 import os
+import socket
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 
 from agent_flight_recorder.server.app import create_app
@@ -54,3 +58,26 @@ def settings(clean_database: str) -> Settings:
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def server(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    config = uvicorn.Config(
+        create_app(settings.model_copy(update={"max_body_bytes": 4_000_000})),
+        port=port,
+        log_level="warning",
+    )
+    running = uvicorn.Server(config)
+    thread = threading.Thread(target=running.run)
+    thread.start()
+    while not running.started:
+        time.sleep(0.02)
+    monkeypatch.setenv("AFR_URL", f"http://127.0.0.1:{port}")
+    monkeypatch.setenv("AFR_INGEST_KEY", INGEST_KEY)
+    monkeypatch.setenv("AFR_READ_KEY", READ_KEY)
+    yield f"http://127.0.0.1:{port}"
+    running.should_exit = True
+    thread.join()

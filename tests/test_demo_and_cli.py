@@ -1,44 +1,14 @@
 """Runs the real server, the demo agent and the gate together, the way CI uses them."""
 
 import json
-import socket
-import threading
-import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
 import pytest
-import uvicorn
 
 from agent_flight_recorder.cli import main
 from agent_flight_recorder.demo.agent import SCENARIOS
-from agent_flight_recorder.server.app import create_app
-from agent_flight_recorder.server.config import Settings
-from conftest import INGEST_KEY, READ_KEY
-
-
-@pytest.fixture
-def server(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    config = uvicorn.Config(
-        create_app(settings.model_copy(update={"max_body_bytes": 4_000_000})),
-        port=port,
-        log_level="warning",
-    )
-    running = uvicorn.Server(config)
-    thread = threading.Thread(target=running.run)
-    thread.start()
-    while not running.started:
-        time.sleep(0.02)
-    monkeypatch.setenv("AFR_URL", f"http://127.0.0.1:{port}")
-    monkeypatch.setenv("AFR_INGEST_KEY", INGEST_KEY)
-    monkeypatch.setenv("AFR_READ_KEY", READ_KEY)
-    yield f"http://127.0.0.1:{port}"
-    running.should_exit = True
-    thread.join()
+from conftest import READ_KEY
 
 
 def gate(candidate: str, *extra: str) -> int:
