@@ -60,10 +60,11 @@ async def _maintain_forever(
     while not stop.is_set():
         try:
             dropped = await asyncio.to_thread(run_once)
+            metrics.maintenance_last_success.set_to_current_time()
             log.info("maintenance done", extra={"dropped_partitions": dropped})
-        except psycopg.Error as error:
+        except Exception:  # a bug here must not end retention for good
             metrics.maintenance_failures.inc()
-            log.warning("maintenance failed, will retry", extra={"error": str(error)})
+            log.exception("maintenance failed, will retry")
         try:
             await asyncio.wait_for(stop.wait(), MAINTENANCE_INTERVAL_S)
         except TimeoutError:

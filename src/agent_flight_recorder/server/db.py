@@ -2,7 +2,7 @@
 
 import hashlib
 from collections.abc import Iterable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from importlib import resources
 from typing import Any
 
@@ -66,11 +66,12 @@ def ensure_partitions(connection: Connection, days: Iterable[date]) -> None:
 def maintain(connection: Connection, now: datetime, retention: timedelta) -> list[str]:
     """Create the next days' partitions, then drop days that are fully past retention."""
     ensure_partitions(connection, [now.date() + timedelta(days=offset) for offset in range(3)])
-    cutoff = now - retention
+    # Whole days: a run and its spans must leave together, and spans leave one day at a time.
+    cutoff = datetime.combine((now - retention).date(), time.min, UTC)
     rows = connection.execute(
         "SELECT inhrelid::regclass::text FROM pg_inherits WHERE inhparent = 'spans'::regclass"
     ).fetchall()
-    # Names sort like dates. The cutoff day itself still holds spans that must be kept.
+    # Names sort like dates.
     expired = [name for (name,) in rows if name < f"{_PREFIX}{cutoff:%Y%m%d}"]
     for name in expired:
         connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(sql.Identifier(name)))

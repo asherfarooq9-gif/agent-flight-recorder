@@ -1,5 +1,6 @@
 import gzip
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import psycopg
@@ -7,10 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 from google.rpc.status_pb2 import Status
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceResponse
+from opentelemetry.proto.trace.v1.trace_pb2 import Span
 
+from agent_flight_recorder.server import app
 from agent_flight_recorder.server.app import create_app
 from agent_flight_recorder.server.config import Settings
-from builders import agent_span, chat_span, request, span, tool_span
+from agent_flight_recorder.server.db import maintain
+from builders import agent_span, chat_span, key_values, request, span, tool_span
 from conftest import INGEST_KEY, READ_KEY
 
 PROTOBUF = "application/x-protobuf"
@@ -260,8 +264,6 @@ def test_overload_is_refused_with_a_retry_hint(settings: Settings) -> None:
 
 
 def test_old_days_are_dropped_and_recent_ones_kept(client: TestClient, clean_database: str) -> None:
-    from agent_flight_recorder.server.db import maintain
-
     old = int(timedelta(days=3).total_seconds() * 1000)
     send(client, agent_span(trace=1, offset_ms=-old))
     send(client, agent_span(trace=2))
@@ -278,3 +280,75 @@ def test_settings_refuse_weak_or_shared_keys() -> None:
         Settings(ingest_key="short", read_key="r" * 20, **base)
     with pytest.raises(ValueError, match="differ"):
         Settings(ingest_key="r" * 20, read_key="r" * 20, **base)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        ' {"password":"hunter2"}',
+        'args: {"password":"hunter2"}',
+        "err {'password': 'hunter2'}",
+        r"call({\"password\": \"hunter2\"})",
+    ],
+)
+def test_named_secrets_in_any_text_field_never_reach_the_database(
+    client: TestClient, clean_database: str, text: str
+) -> None:
+    event = Span.Event(name=text, attributes=key_values({"exception.message": text}))
+    step = span(2, parent=1, name=text, events=[event], note=text, raw=text.encode())
+    step.status.message = text
+    assert send(client, agent_span(), step, tool_span(3, args=text)).status_code == 200
+    with psycopg.connect(clean_database) as connection:
+        stored = str(connection.execute("SELECT s::text FROM spans s").fetchall())
+    assert "[SECRET]" in stored
+    assert "hunter2" not in stored
+
+
+def test_retention_leaves_no_spans_without_their_run(
+    client: TestClient, clean_database: str
+) -> None:
+    now = datetime.now(UTC)
+    midday = now.replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=2)
+    # Both runs ended on the cutoff day, one before and one after the exact cutoff time.
+    for trace, hours in ((1, -2), (2, 2)):
+        start = int((midday + timedelta(hours=hours)).timestamp()) * 10**9
+        assert send(client, agent_span(trace=trace, start_ns=start)).status_code == 200
+    with psycopg.connect(clean_database, autocommit=True) as connection:
+        maintain(connection, midday + timedelta(days=2), timedelta(days=2))
+        orphans = connection.execute(
+            "SELECT count(*) FROM spans WHERE trace_id NOT IN (SELECT trace_id FROM runs)"
+        ).fetchone()
+    assert orphans == (0,)
+
+
+def test_maintenance_survives_an_unexpected_error(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+
+    def flaky(*_: object) -> list[str]:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("bug")
+        return []
+
+    monkeypatch.setattr(app, "maintain", flaky)
+    monkeypatch.setattr(app, "MAINTENANCE_INTERVAL_S", 0.02)
+    with TestClient(create_app(settings)) as client:
+        deadline = time.monotonic() + 5
+        while len(calls) < 3 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        text = client.get("/metrics").text
+    assert len(calls) >= 3
+    assert "afr_maintenance_failures_total 1.0" in text
+    assert "afr_maintenance_last_success_timestamp_seconds 0.0" not in text
+
+
+def test_compare_shows_its_policy_and_refuses_one_version_twice(client: TestClient) -> None:
+    for trace, version in ((1, "v1"), (2, "v2")):
+        send(client, *full_run(trace, version=version, afr__scenario__id="s", afr__trial=0))
+    params = {"agent": "bot", "baseline": "v1", "candidate": "v2"}
+    policy = read(client, "/api/compare", **params).json()["policy"]
+    assert policy["success_margin"] == 0.10
+    answer = read(client, "/api/compare", **{**params, "candidate": "v1"})
+    assert answer.status_code == 422

@@ -1,4 +1,4 @@
-from prometheus_client import CollectorRegistry, Counter, Histogram
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
 
 
 class Metrics:
@@ -19,4 +19,9 @@ class Metrics:
         )
         self.maintenance_failures = Counter(
             "afr_maintenance_failures", "Failed partition/retention runs", registry=self.registry
+        )
+        self.maintenance_last_success = Gauge(
+            "afr_maintenance_last_success_timestamp_seconds",
+            "When partitions and retention were last handled, 0 if never",
+            registry=self.registry,
         )
