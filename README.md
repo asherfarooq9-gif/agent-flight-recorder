@@ -17,7 +17,7 @@ Each version ran the same 48 scenarios five times, 240 runs per version.
 | Compared with version 1.0.0 | 1.1.0, an equivalent rewrite | 2.0.0, made worse on purpose |
 |---|---:|---:|
 | Success, 94.6% before | 93.3% | 68.8% |
-| 95% interval of the change, limit -10 points | -4.8 to +2.3 points | -36.5 to -15.2 points |
+| 90% interval of the change, limit -10 points | -4.8 to +2.3 points | -36.5 to -15.2 points |
 | Runs with a loop or repeated error, 0% before | 0% | 22.5% |
 | Gate decision | **passes**, exit code 0 | **blocked**, exit code 1 |
 
@@ -25,14 +25,15 @@ Each version ran the same 48 scenarios five times, 240 runs per version.
 |---|---|---|---|---|
 | The table above | `uv run python scripts/prove.py` | [equivalent](reports/gate_equivalent.json), [worse](reports/gate_worse.json) | The whole path works over HTTP and PostgreSQL, and the gate separates these two versions | That it would catch every real regression. The worse version was built to be clearly worse |
 | 3,181 and 6,288 spans stored per second in two CI runs; 95% of batches of 512 spans finished within 853 ms and 447 ms | `uv run python scripts/bench_ingest.py` | [first run](reports/ingest_benchmark.json), [second run](reports/ingest_benchmark_run2.json) | One server process on a 2-CPU GitHub runner that also ran the database and the load generator. All 102,400 spans were stored each time | A dependable speed. The same code differed by a factor of two between shared runners, so read it as "thousands per second". Not behaviour over hours |
-| A true 10-point drop slips through 5.05% of the time, a 15-point drop 0.1% | `uv run python scripts/calibrate_gate.py` | [calibration](reports/gate_calibration.json) | How often the success rule errs in 2,000 simulated releases per row | Error rates for your agent, whose failures may be spread differently |
+| An equivalent version is not passed in 0.4% of cases. A version exactly at a margin passes 5.0% to 6.4% of the time, depending on the measure; designed for 5%. At twice the margin it never passed | `uv run python scripts/calibrate_gate.py` | [calibration](reports/gate_calibration.json) | How often the whole gate, with its default margins, errs on all four measures, in 2,000 simulated releases per row | Error rates for your agent, whose failures and noise may be spread differently |
 | Index and partition timings | `uv run python scripts/explain_indexes.py` | [query plans](reports/explain.md) | Each index is used and helps, on 480,000 synthetic spans on a Windows PC with a warm cache | Timings for larger tables or cold disks |
 
 The commands write to `out/`, which Git ignores, so your runs never replace the committed evidence.
 
 CI runs the proof twice on the same database and requires all runs to be new, so old data cannot carry it.
 [`tests/test_proof.py`](tests/test_proof.py) then breaks redaction, recording and the gate one at a time and
-checks that the proof fails and names the broken part.
+checks that the proof fails and names the broken part. A small fixed-seed calibration also runs in CI and
+fails when the error rates drift: [`tests/test_calibration.py`](tests/test_calibration.py).
 
 ![Timeline of one run that kept repeating the same lookup](docs/dashboard-run.png)
 
@@ -106,18 +107,21 @@ demo model.
 
 ## The gate's rule
 
-Both versions must have run the same scenarios. For each measure the gate computes a 95% interval for the
-average paired difference.
+Both versions must have run the same scenarios. For each measure the gate computes a 90% interval for the
+average paired difference. Each end of it is a 95% bound on its own, so a version whose true harm is
+exactly at the margin should pass 5% of the time.
 
 | Exit code | Meaning | When |
 |---:|---|---|
 | 0 | pass | every interval lies fully inside its allowed margin |
-| 1 | regression | a measure is worse, and staying inside the margin is not shown |
-| 2 | inconclusive | too little or incomplete data, or an interval too wide to decide |
+| 1 | regression | for some measure the whole interval is beyond the allowed margin |
+| 2 | inconclusive | an interval reaches across a margin, or data is too little or incomplete |
 | 3 | error | wrong arguments, server not reachable |
 
 Everything except 0 stops a CI job. Default margins: 10 points for success and for runs with findings,
 15% for cost, 25% for duration. All can be changed on the command line.
+The dashboard always applies the defaults and shows them, so it can disagree with a gate started with
+other margins.
 
 ## When things go wrong
 
@@ -150,16 +154,23 @@ Index choices and their measured effect are in [`reports/explain.md`](reports/ex
 ## Limits
 
 - Redaction uses patterns. It finds emails, card numbers, phone numbers and common key formats. It does
-  **not** find names or addresses. Use `Recorder(capture_content=False)` if inputs must never leave.
+  **not** find names or addresses, and it can be evaded by zero-width characters, URL encoding or base64
+  inside a value. Use `Recorder(capture_content=False)` if inputs must never leave. Loops are then still
+  found, through a fingerprint made with a random key that stays in the agent.
+- Of one text value only the first 16,384 characters are read and at most 8,192 are kept. A request full
+  of many values still costs CPU time in proportion to its size.
 - An agent that polls the same tool on purpose is reported as a loop.
-- The gate is not perfect. In simulation it let a true 10-point drop pass 5.05% of the time, against 2.5%
-  in theory, and it blocked 33.7% of releases with a true 5-point drop, which the default margin allows
-  ([data](reports/gate_calibration.json)).
+- The gate prefers blocking. In simulation a true 5-point drop in success, half the allowed margin, was
+  still undecided and so blocked 36% of the time. A true 15-point drop was blocked 99.9% of the time, but
+  called a regression in only 52% and undecided in the rest ([data](reports/gate_calibration.json)). More
+  trials per scenario narrow the interval.
 - The OpenTelemetry `gen_ai.*` names are still marked "Development" and may change.
 - Each new batch re-reads the whole run, so runs with many thousands of steps get slower to record. The
   dashboard shows the first 2,000 steps.
-- Running the same scenario and trial again replaces the earlier result in a comparison.
-- No user accounts, no TLS and no limit per client. Put it behind a proxy that provides them.
+- Running the same scenario and trial again replaces the earlier result in a comparison. Someone who
+  reruns a bad version until it passes will get a pass; the gate does not count attempts.
+- No user accounts, no TLS and no limit per client. `/metrics`, `/docs` and the health checks need no
+  key. Put the server behind a proxy that restricts them.
 - **Not tested:** a real language model, more than one server process, long-term production use, and any
   browser other than Chromium.
 

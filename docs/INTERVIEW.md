@@ -17,17 +17,18 @@ so they can change. All of them live in one file:
 
 ### 3. How does the gate decide that a version is worse?
 
-Both versions run the same scenarios. For each scenario I take the difference, then compute a 95%
-interval for the average difference. A measure passes only if the whole interval is inside the allowed
-margin. "We saw no significant difference" is not enough, because a tiny test never sees one. See
+Both versions run the same scenarios. For each scenario I take the difference, then compute a 90%
+interval for the average difference. If the whole interval is inside the allowed margin, the version
+passes. If the whole interval is beyond the margin, it is a regression. Anything between is undecided and
+also blocks. "We saw no significant difference" is not enough, because a tiny test never sees one. See
 [`gate.py`](../src/agent_flight_recorder/gate.py).
 
 ### 4. How do you know the statistics work?
 
-I simulated 2,000 releases for each size of true drop and counted the decisions. With a true drop exactly
-at the 10-point limit, the gate wrongly passed 5.05% of the time. The textbook figure is 2.5%; success is
-yes or no and close to 100%, so the interval is slightly too narrow. The script is
-[`calibrate_gate.py`](../scripts/calibrate_gate.py), the output is
+I simulated 2,000 releases for each size of true change, for all four measures. A version whose harm is
+exactly at a margin should pass 5% of the time by design; it passed 5.0% to 6.4%. An equivalent version
+was not passed in 0.4% of cases. A smaller version of the same check runs in CI with a fixed seed. See
+[`calibrate_gate.py`](../scripts/calibrate_gate.py) and
 [`gate_calibration.json`](../reports/gate_calibration.json).
 
 ### 5. What happens if the gate has too little data?
@@ -46,7 +47,8 @@ retries twice. See [`store.py`](../src/agent_flight_recorder/server/store.py).
 ### 7. How do you keep secrets and personal data out?
 
 Text is redacted before it reaches the database, and cut to length only after that, so half a card number
-cannot slip through. Patterns find emails, cards, phone numbers and common key formats. They do not find
+cannot slip through. Only the first 16,384 characters of a value are read, so a huge
+value cannot keep the server busy. Patterns find emails, cards, phone numbers and common key formats. They do not find
 names or addresses. See [`redact.py`](../src/agent_flight_recorder/server/redact.py).
 
 ### 8. If arguments are redacted, how can you still see loops?

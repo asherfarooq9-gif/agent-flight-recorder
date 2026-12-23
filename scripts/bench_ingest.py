@@ -2,8 +2,10 @@
 
     uv run python scripts/bench_ingest.py
 
-Needs a running server: AFR_URL and AFR_INGEST_KEY. The load generator shares the machine with the
-server and the database, so this is a lower bound for that machine.
+Needs a running server: AFR_URL and AFR_INGEST_KEY. Stored spans are counted in the database,
+through AFR_DATABASE_URL when set, else inside the `db` container of compose.yaml. The load
+generator shares the machine with the server and the database, so this is a lower bound
+for that machine.
 """
 
 import argparse
@@ -11,14 +13,15 @@ import gzip
 import json
 import os
 import platform
-import re
 import secrets
 import statistics
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+import psycopg
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
 SPANS_PER_RUN = 8
@@ -71,9 +74,16 @@ def build_batch(runs: int) -> bytes:
     return gzip.compress(message.SerializeToString())
 
 
-def stored_spans(client: httpx.Client) -> int:
-    match = re.search(r'afr_spans_total\{outcome="stored"\} (\S+)', client.get("/metrics").text)
-    return int(float(match[1])) if match else 0
+def stored_spans() -> int:
+    """Count the rows themselves, not what the server says about them."""
+    query = "SELECT count(*) FROM spans"
+    if url := os.environ.get("AFR_DATABASE_URL"):
+        with psycopg.connect(url) as connection:
+            row = connection.execute(query).fetchone()
+            return int(row[0]) if row else 0
+    psql = ["docker", "compose", "exec", "-T", "db", "psql", "-U", "postgres", "-d", "afr"]
+    answer = subprocess.run([*psql, "-Atc", query], check=True, capture_output=True, text=True)
+    return int(answer.stdout)
 
 
 def main() -> None:
@@ -96,12 +106,12 @@ def main() -> None:
             client.post("/v1/traces", content=body, headers=headers).raise_for_status()
             return (time.perf_counter() - started) * 1000
 
-        before = stored_spans(client)
+        before = stored_spans()
         started = time.perf_counter()
         with ThreadPoolExecutor(args.clients) as pool:
             latencies = list(pool.map(send, bodies))
         seconds = time.perf_counter() - started
-        stored = stored_spans(client) - before
+        stored = stored_spans() - before
 
     sent = args.batches * args.runs_per_batch * SPANS_PER_RUN
     cuts = statistics.quantiles(latencies, n=100)

@@ -141,7 +141,7 @@ jobs:
           docker compose exec -T db pg_dump -U postgres --data-only --inserts afr > "$RUNNER_TEMP/dump.sql"
           grep -c 'support-desk' "$RUNNER_TEMP/dump.sql"
           grep -c -F '[EMAIL]' "$RUNNER_TEMP/dump.sql"
-          ! grep -E '@example\.com|4111 1111|sk-canary' "$RUNNER_TEMP/dump.sql"
+          ! grep -E '@example\.com|4111 1111|sk-canary|canary-word' "$RUNNER_TEMP/dump.sql"
       - name: Use the dashboard in a real browser
         working-directory: web
         run: |

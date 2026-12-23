@@ -19,7 +19,12 @@ from agent_flight_recorder.demo.agent import AGENT_NAME, SCENARIOS
 
 BASELINE, EQUIVALENT, WORSE = "1.0.0", "1.1.0", "2.0.0"
 # Fake, and assembled here so that secret scanners stay quiet.
-PRIVATE_VALUES = ("canary.person@example.com", "4111 1111 1111 1111", "sk-" + "canary" * 5)
+PRIVATE_VALUES = (
+    "canary.person@example.com",
+    "4111 1111 1111 1111",
+    "sk-" + "canary" * 5,
+    "canary-word",
+)
 
 
 class ProofFailedError(Exception):
@@ -41,7 +46,8 @@ def check_redaction(api: httpx.Client) -> None:
         return note
 
     with recorder.run():
-        send_receipt(f"{marker} {' '.join(PRIVATE_VALUES)}")
+        *values, password = PRIVATE_VALUES
+        send_receipt(f"{marker} {' '.join(values)} {{'password': '{password}'}}")
     recorder.close()
 
     [run] = api.get("/api/runs", params={"agent": agent}).raise_for_status().json()["items"]
