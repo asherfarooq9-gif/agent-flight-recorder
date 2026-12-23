@@ -3,13 +3,13 @@
   "spans_stored": 102400,
   "spans_per_batch": 512,
   "clients": 4,
-  "seconds": 16.29,
-  "spans_per_second": 6288,
+  "seconds": 36.31,
+  "spans_per_second": 2820,
   "batch_latency_ms": {
-    "p50": 314.3,
-    "p95": 446.9,
-    "p99": 607.2
+    "p50": 707.9,
+    "p95": 943.7,
+    "p99": 1167.9
   },
   "machine": "Linux x86_64, 2 CPUs",
-  "where": "51453367186"
+  "where": "51458468458"
 }

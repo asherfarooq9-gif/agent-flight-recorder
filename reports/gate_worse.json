@@ -2,14 +2,6 @@
   "agent": "support-desk",
   "baseline": "1.0.0",
   "candidate": "2.0.0",
-  "policy": {
-    "success_margin": 0.1,
-    "flagged_margin": 0.1,
-    "cost_margin": 0.15,
-    "duration_margin": 0.25,
-    "confidence": 0.95,
-    "min_scenarios": 40
-  },
   "verdict": "regression",
   "scenarios": 48,
   "metrics": [
@@ -44,19 +36,27 @@
       "high": 0.24534946177609968,
       "limit": 0.15,
       "is_relative": true,
-      "verdict": "regression"
+      "verdict": "inconclusive"
     },
     {
       "name": "duration_ms",
-      "baseline": 2672.079420833333,
-      "candidate": 3145.589545833333,
-      "delta": 0.11953276457503646,
-      "low": 0.023094711548252867,
-      "high": 0.22506117645776855,
+      "baseline": 2672.0794625,
+      "candidate": 3145.5895625,
+      "delta": 0.11953276086057828,
+      "low": 0.023094705365436567,
+      "high": 0.22506117573194417,
       "limit": 0.25,
       "is_relative": true,
       "verdict": "pass"
     }
   ],
+  "policy": {
+    "success_margin": 0.1,
+    "flagged_margin": 0.1,
+    "cost_margin": 0.15,
+    "duration_margin": 0.25,
+    "confidence": 0.95,
+    "min_scenarios": 40
+  },
   "problems": []
 }
