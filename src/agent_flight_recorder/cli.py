@@ -86,9 +86,10 @@ def _metric_line(metric: "MetricResult") -> str:
 
 
 def _render(report: "Report", args: argparse.Namespace) -> str:
+    interval = f"{report.policy.interval_level:.0%} interval"
     header = (
         f"{'metric':<13} {'baseline':>9} {'candidate':>9} {'change':>8}  "
-        f"{'interval':<19} {'limit':>7}  verdict"
+        f"{interval:<19} {'limit':>7}  verdict"
     )
     return "\n".join(
         [
@@ -121,6 +122,8 @@ def _gate(args: argparse.Namespace) -> int:
 
     headers = {"authorization": f"Bearer {_environment('AFR_READ_KEY')}"}
     policy = _policy(args)
+    if args.baseline == args.candidate:
+        raise CommandError("baseline and candidate are the same version")
     with httpx.Client(
         base_url=_environment("AFR_URL"), headers=headers, timeout=TIMEOUT_S
     ) as client:
@@ -130,7 +133,7 @@ def _gate(args: argparse.Namespace) -> int:
     print(_render(report, args))
     if args.json:
         names = {"agent": args.agent, "baseline": args.baseline, "candidate": args.candidate}
-        text = json.dumps({**names, "policy": asdict(policy), **asdict(report)}, indent=2)
+        text = json.dumps({**names, **asdict(report)}, indent=2)
         args.json.write_text(text + "\n", encoding="utf-8")
     return report.exit_code
 

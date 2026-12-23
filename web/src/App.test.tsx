@@ -164,11 +164,22 @@ describe("with a key", () => {
   test("compare explains the verdict with numbers in a table", async () => {
     stubApi(normal);
     open("#/compare?agent=support-desk&baseline=1.0.0&candidate=2.0.0");
-    expect(await screen.findByRole("heading", { name: "Blocked: 2.0.0 is worse" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Blocked: 2.0.0 is worse than the limits allow" })).toBeVisible();
     const row = screen.getByRole("row", { name: /Success rate/ });
     expect(row).toHaveTextContent("-25.0 pts");
-    expect(row).toHaveTextContent("worse");
-    expect(screen.getByRole("row", { name: /Cost per run/ })).toHaveTextContent("not proven");
+    expect(row).toHaveTextContent("beyond limit");
+    expect(row).toHaveTextContent("-10.0 pts");
+    expect(screen.getByRole("columnheader", { name: "90% range" })).toBeVisible();
+    expect(screen.getByText(/default limits/)).toBeVisible();
+    expect(screen.getByText(/share one scale/)).toBeVisible();
+    expect(screen.getByRole("row", { name: /Cost per run/ })).toHaveTextContent("undecided");
+  });
+
+  test("a version is not compared with itself", async () => {
+    const calls = stubApi(normal);
+    open("#/compare?agent=support-desk&baseline=1.0.0&candidate=1.0.0");
+    expect(await screen.findByText("Choose two different versions")).toBeInTheDocument();
+    expect(calls.map((url) => url.pathname)).not.toContain("/api/compare");
   });
 
   test("an unknown address has a way back", () => {

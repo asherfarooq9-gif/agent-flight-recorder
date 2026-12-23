@@ -5,13 +5,12 @@ const HEIGHT = 36;
 const MIDDLE = 14;
 const PADDING = 6;
 
-/** Likely range of the change, with "no change" and the allowed limit marked. Each row has its own
- * scale, because the table beside it already gives the numbers. */
-export function IntervalPlot({ metric }: { metric: MetricResult }) {
+/** Likely range of the change, with "no change" and the allowed limit marked. `reach` is the largest
+ * value of all rows with the same unit. */
+export function IntervalPlot({ metric, reach }: { metric: MetricResult; reach: number }) {
   const { low, high, delta, limit, verdict } = metric;
   if (low === null || high === null || delta === null) return <span>no range</span>;
-  const reach = Math.max(Math.abs(low), Math.abs(high), Math.abs(limit)) * 1.1;
-  const x = (value: number) => PADDING + ((value / reach + 1) / 2) * (WIDTH - 2 * PADDING);
+  const x = (value: number) => PADDING + ((value / (reach * 1.1) + 1) / 2) * (WIDTH - 2 * PADDING);
   const edge = limit < 0 ? 0 : WIDTH;
   return (
     <svg

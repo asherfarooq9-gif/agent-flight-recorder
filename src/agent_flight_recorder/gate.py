@@ -41,7 +41,7 @@ class Policy:
     flagged_margin: float = 0.10
     cost_margin: float = 0.15
     duration_margin: float = 0.25
-    confidence: float = 0.95
+    confidence: float = 0.95  # of each bound on its own, see `interval_level`
     min_scenarios: int = 40
 
     def __post_init__(self) -> None:
@@ -57,6 +57,11 @@ class Policy:
             raise ValueError("every margin must be above 0")
         if self.min_scenarios < 2:
             raise ValueError("min_scenarios must be at least 2")
+
+    @property
+    def interval_level(self) -> float:
+        """Two bounds that each hold at 95% enclose a 90% interval."""
+        return 2 * self.confidence - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +84,7 @@ class Report:
     verdict: Verdict
     scenarios: int
     metrics: tuple[MetricResult, ...]
+    policy: Policy
     problems: tuple[str, ...] = field(default=())
 
     @property
@@ -141,7 +147,7 @@ def _scenario_means(groups: Grouped, names: Sequence[str], metric: _Metric) -> l
 
 
 def _interval(differences: Sequence[float], confidence: float) -> tuple[float, float, float]:
-    """Paired t interval; each bound holds one-sided at `confidence`."""
+    """Paired t interval. Each bound alone holds at `confidence` (one-sided)."""
     mean = fmean(differences)
     count = len(differences)
     quantile = float(student_t.ppf(confidence, count - 1))
@@ -154,7 +160,8 @@ def _judge(low: float, high: float, limit: float, is_higher_better: bool) -> Ver
     harm_low, harm_high = (-high, -low) if is_higher_better else (low, high)
     if harm_high < abs(limit):
         return Verdict.PASS
-    return Verdict.REGRESSION if harm_low > 0 else Verdict.INCONCLUSIVE
+    # Worse than before is not enough: the harm must surely be larger than what the policy allows.
+    return Verdict.REGRESSION if harm_low > abs(limit) else Verdict.INCONCLUSIVE
 
 
 def _compare(
@@ -212,4 +219,4 @@ def evaluate(
         verdict = Verdict.INCONCLUSIVE
     else:
         verdict = Verdict.PASS
-    return Report(verdict, len(names), results, tuple(problems))
+    return Report(verdict, len(names), results, policy, tuple(problems))

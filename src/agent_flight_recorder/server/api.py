@@ -84,10 +84,16 @@ def read_router(reader: RunReader, read_key: str) -> APIRouter:
 
     @router.get("/compare")
     def compare(agent: Name, baseline: Name, candidate: Name) -> Report:
-        before, after = reader.results(agent, baseline), reader.results(agent, candidate)
-        for version, runs in ((baseline, before), (candidate, after)):
-            if not runs:
-                raise HTTPException(404, f"no scored runs for {agent} {version}")
-        return evaluate(before, after, Policy())
+        return _compare(reader, agent, baseline, candidate)
 
     return router
+
+
+def _compare(reader: RunReader, agent: str, baseline: str, candidate: str) -> Report:
+    if baseline == candidate:
+        raise HTTPException(422, "baseline and candidate are the same version")
+    before, after = reader.results(agent, baseline), reader.results(agent, candidate)
+    for version, runs in ((baseline, before), (candidate, after)):
+        if not runs:
+            raise HTTPException(404, f"no scored runs for {agent} {version}")
+    return evaluate(before, after, Policy())

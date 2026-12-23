@@ -14,8 +14,8 @@ const METRIC_LABEL: Record<string, string> = {
 };
 const METRIC_VERDICT: Record<Verdict, string> = {
   pass: "within limit",
-  regression: "worse",
-  inconclusive: "not proven",
+  regression: "beyond limit",
+  inconclusive: "undecided",
 };
 
 interface Choice {
@@ -26,7 +26,7 @@ interface Choice {
 
 function headline(verdict: Verdict, candidate: string): string {
   if (verdict === "pass") return `Passed: ${candidate} stays within the limits`;
-  if (verdict === "regression") return `Blocked: ${candidate} is worse`;
+  if (verdict === "regression") return `Blocked: ${candidate} is worse than the limits allow`;
   return `Blocked: not enough proof about ${candidate}`;
 }
 
@@ -65,7 +65,7 @@ function VersionPicker({ choice, versions }: { choice: Choice; versions: AgentVe
   );
 }
 
-function MetricRow({ metric }: { metric: MetricResult }) {
+function MetricRow({ metric, reach }: { metric: MetricResult; reach: number }) {
   const change = (value: number | null) => formatChange(value, metric.is_relative);
   return (
     <tr>
@@ -81,11 +81,14 @@ function MetricRow({ metric }: { metric: MetricResult }) {
       <td data-label="Change" className="num">
         {change(metric.delta)}
       </td>
-      <td data-label="Likely range" className="num">
+      <td data-label="Allowed" className="num">
+        {change(metric.limit)}
+      </td>
+      <td data-label="Range" className="num">
         {metric.low === null ? "unknown" : `${change(metric.low)} to ${change(metric.high)}`}
       </td>
       <td data-label="Range against limit">
-        <IntervalPlot metric={metric} />
+        <IntervalPlot metric={metric} reach={reach} />
       </td>
       <td data-label="Verdict" className={`verdict-${metric.verdict}`}>
         {METRIC_VERDICT[metric.verdict]}
@@ -94,16 +97,30 @@ function MetricRow({ metric }: { metric: MetricResult }) {
   );
 }
 
+/** One scale per unit, so bars of the same unit can be compared by eye. */
+function reachOf(metrics: MetricResult[], isRelative: boolean): number {
+  const values = metrics
+    .filter((metric) => metric.is_relative === isRelative)
+    .flatMap(({ low, high, limit }) => [low ?? 0, high ?? 0, limit]);
+  return Math.max(...values.map(Math.abs));
+}
+
 function Report({ report, candidate }: { report: GateReport; candidate: string }) {
+  // Two bounds that each hold at 95% enclose a 90% range.
+  const rangeLabel = `${((2 * report.policy.confidence - 1) * 100).toFixed(0)}% range`;
   return (
     <section aria-labelledby="verdict">
       <h2 id="verdict" className={`verdict verdict-${report.verdict}`}>
         {headline(report.verdict, candidate)}
       </h2>
       <p>
-        Based on {report.scenarios} scenarios that both versions ran. A measure passes only when its
-        whole likely range stays on the safe side of the limit. Cost and duration changes are typical
-        changes per scenario, so a few expensive scenarios do not decide them.
+        Based on {report.scenarios} scenarios that both versions ran. A measure passes when its whole
+        range is on the safe side of the limit, and is beyond the limit when its whole range is on the
+        other side. Anything between is undecided and also blocks.
+      </p>
+      <p className="help">
+        These are the server’s default limits. A release gate started with other limits can decide
+        differently.
       </p>
       {report.problems.map((problem) => (
         <p key={problem} className="problem">
@@ -125,7 +142,10 @@ function Report({ report, candidate }: { report: GateReport; candidate: string }
               Change
             </th>
             <th scope="col" className="num">
-              Likely range
+              Allowed
+            </th>
+            <th scope="col" className="num">
+              {rangeLabel}
             </th>
             <th scope="col">Range against limit</th>
             <th scope="col">Verdict</th>
@@ -133,10 +153,19 @@ function Report({ report, candidate }: { report: GateReport; candidate: string }
         </thead>
         <tbody>
           {report.metrics.map((metric) => (
-            <MetricRow key={metric.name} metric={metric} />
+            <MetricRow
+              key={metric.name}
+              metric={metric}
+              reach={reachOf(report.metrics, metric.is_relative)}
+            />
           ))}
         </tbody>
       </table>
+      <p className="help">
+        In the range column, the rows in points share one scale and the rows in percent share another.
+        Cost and duration changes are typical changes per scenario, so a few expensive scenarios do not
+        decide them.
+      </p>
     </section>
   );
 }
@@ -159,7 +188,9 @@ export function ComparePage({ params }: { params: URLSearchParams }) {
     baseline: params.get("baseline") ?? "",
     candidate: params.get("candidate") ?? "",
   };
-  const isReady = choice.agent !== "" && choice.baseline !== "" && choice.candidate !== "";
+  const isSame = choice.baseline !== "" && choice.baseline === choice.candidate;
+  const isReady =
+    !isSame && choice.agent !== "" && choice.baseline !== "" && choice.candidate !== "";
   return (
     <>
       <h1>Compare versions</h1>
@@ -169,7 +200,7 @@ export function ComparePage({ params }: { params: URLSearchParams }) {
       )}
       {versions.isSuccess && <VersionPicker choice={choice} versions={versions.data} />}
       {versions.isSuccess && !isReady && (
-        <Empty title="Choose two versions to compare">
+        <Empty title={isSame ? "Choose two different versions" : "Choose two versions to compare"}>
           <p>Only versions with scored scenario runs are listed.</p>
         </Empty>
       )}

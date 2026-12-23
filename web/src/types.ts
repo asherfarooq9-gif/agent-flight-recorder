@@ -88,4 +88,5 @@ export interface GateReport {
   scenarios: number;
   metrics: MetricResult[];
   problems: string[];
+  policy: { confidence: number; min_scenarios: number };
 }

@@ -42,7 +42,7 @@ test("find a looping run and inspect the repeated step", async ({ page }) => {
 
 test("the worse version is shown as blocked", async ({ page }) => {
   await signIn(page, "/#/compare?agent=support-desk&baseline=1.0.0&candidate=2.0.0");
-  await expect(page.getByRole("heading", { name: "Blocked: 2.0.0 is worse" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Blocked: 2.0.0 is worse than the limits allow" })).toBeVisible();
   await checkPage(page, "compare-blocked");
 });
 

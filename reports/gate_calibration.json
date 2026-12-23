@@ -1,87 +1,352 @@
 {
   "simulated": true,
+  "repeats": 2000,
   "scenarios": 48,
   "trials": 5,
-  "baseline_success": 0.95,
-  "margin": 0.1,
-  "repeats": 2000,
+  "success": 0.95,
+  "flagged": 0.03,
+  "log_noise": {
+    "cost_usd": 0.35,
+    "duration_ms": 0.35
+  },
+  "margins": {
+    "success_rate": 0.1,
+    "flagged_rate": 0.1,
+    "cost_usd": 0.15,
+    "duration_ms": 0.25
+  },
+  "problems": [],
   "rows": [
     {
+      "changed": null,
       "pattern": "uniform",
-      "true_drop": 0.0,
-      "pass": 0.9995,
-      "regression": 0.0005,
-      "inconclusive": 0.0
+      "times_margin": 0.0,
+      "true_harm": 0.0,
+      "gate": {
+        "pass": 0.996,
+        "regression": 0.0,
+        "inconclusive": 0.004
+      }
     },
     {
+      "changed": "success_rate",
       "pattern": "uniform",
-      "true_drop": 0.05,
-      "pass": 0.663,
-      "regression": 0.337,
-      "inconclusive": 0.0
+      "times_margin": 0.5,
+      "true_harm": 0.05,
+      "gate": {
+        "pass": 0.638,
+        "regression": 0.0,
+        "inconclusive": 0.362
+      },
+      "metric_alone": {
+        "pass": 0.6405,
+        "regression": 0.0,
+        "inconclusive": 0.3595
+      }
     },
     {
+      "changed": "success_rate",
       "pattern": "uniform",
-      "true_drop": 0.1,
-      "pass": 0.0505,
-      "regression": 0.9465,
-      "inconclusive": 0.003
+      "times_margin": 1.0,
+      "true_harm": 0.1,
+      "gate": {
+        "pass": 0.0635,
+        "regression": 0.0445,
+        "inconclusive": 0.892
+      },
+      "metric_alone": {
+        "pass": 0.0635,
+        "regression": 0.0445,
+        "inconclusive": 0.892
+      }
     },
     {
+      "changed": "success_rate",
       "pattern": "uniform",
-      "true_drop": 0.15,
-      "pass": 0.001,
-      "regression": 0.999,
-      "inconclusive": 0.0
+      "times_margin": 1.5,
+      "true_harm": 0.15,
+      "gate": {
+        "pass": 0.001,
+        "regression": 0.5235,
+        "inconclusive": 0.4755
+      },
+      "metric_alone": {
+        "pass": 0.001,
+        "regression": 0.5235,
+        "inconclusive": 0.4755
+      }
     },
     {
+      "changed": "success_rate",
       "pattern": "uniform",
-      "true_drop": 0.2,
-      "pass": 0.0,
-      "regression": 1.0,
-      "inconclusive": 0.0
+      "times_margin": 2.0,
+      "true_harm": 0.2,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.9445,
+        "inconclusive": 0.0555
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.9445,
+        "inconclusive": 0.0555
+      }
     },
     {
+      "changed": "flagged_rate",
       "pattern": "uniform",
-      "true_drop": 0.25,
-      "pass": 0.0,
-      "regression": 1.0,
-      "inconclusive": 0.0
+      "times_margin": 0.5,
+      "true_harm": 0.05,
+      "gate": {
+        "pass": 0.749,
+        "regression": 0.0,
+        "inconclusive": 0.251
+      },
+      "metric_alone": {
+        "pass": 0.753,
+        "regression": 0.0,
+        "inconclusive": 0.247
+      }
     },
     {
+      "changed": "flagged_rate",
+      "pattern": "uniform",
+      "times_margin": 1.0,
+      "true_harm": 0.1,
+      "gate": {
+        "pass": 0.054,
+        "regression": 0.041,
+        "inconclusive": 0.905
+      },
+      "metric_alone": {
+        "pass": 0.054,
+        "regression": 0.041,
+        "inconclusive": 0.905
+      }
+    },
+    {
+      "changed": "flagged_rate",
+      "pattern": "uniform",
+      "times_margin": 1.5,
+      "true_harm": 0.15,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.553,
+        "inconclusive": 0.447
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.553,
+        "inconclusive": 0.447
+      }
+    },
+    {
+      "changed": "flagged_rate",
+      "pattern": "uniform",
+      "times_margin": 2.0,
+      "true_harm": 0.2,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.9635,
+        "inconclusive": 0.0365
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.9635,
+        "inconclusive": 0.0365
+      }
+    },
+    {
+      "changed": "cost_usd",
+      "pattern": "uniform",
+      "times_margin": 0.5,
+      "true_harm": 0.075,
+      "gate": {
+        "pass": 0.6615,
+        "regression": 0.0,
+        "inconclusive": 0.3385
+      },
+      "metric_alone": {
+        "pass": 0.6615,
+        "regression": 0.0,
+        "inconclusive": 0.3385
+      }
+    },
+    {
+      "changed": "cost_usd",
+      "pattern": "uniform",
+      "times_margin": 1.0,
+      "true_harm": 0.15,
+      "gate": {
+        "pass": 0.0505,
+        "regression": 0.052,
+        "inconclusive": 0.8975
+      },
+      "metric_alone": {
+        "pass": 0.0505,
+        "regression": 0.052,
+        "inconclusive": 0.8975
+      }
+    },
+    {
+      "changed": "cost_usd",
+      "pattern": "uniform",
+      "times_margin": 1.5,
+      "true_harm": 0.225,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.5875,
+        "inconclusive": 0.4125
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.5875,
+        "inconclusive": 0.4125
+      }
+    },
+    {
+      "changed": "cost_usd",
+      "pattern": "uniform",
+      "times_margin": 2.0,
+      "true_harm": 0.3,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.981,
+        "inconclusive": 0.019
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.981,
+        "inconclusive": 0.019
+      }
+    },
+    {
+      "changed": "duration_ms",
+      "pattern": "uniform",
+      "times_margin": 0.5,
+      "true_harm": 0.125,
+      "gate": {
+        "pass": 0.9295,
+        "regression": 0.0,
+        "inconclusive": 0.0705
+      },
+      "metric_alone": {
+        "pass": 0.936,
+        "regression": 0.0,
+        "inconclusive": 0.064
+      }
+    },
+    {
+      "changed": "duration_ms",
+      "pattern": "uniform",
+      "times_margin": 1.0,
+      "true_harm": 0.25,
+      "gate": {
+        "pass": 0.0495,
+        "regression": 0.0495,
+        "inconclusive": 0.901
+      },
+      "metric_alone": {
+        "pass": 0.05,
+        "regression": 0.0495,
+        "inconclusive": 0.9005
+      }
+    },
+    {
+      "changed": "duration_ms",
+      "pattern": "uniform",
+      "times_margin": 1.5,
+      "true_harm": 0.375,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.8895,
+        "inconclusive": 0.1105
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.8895,
+        "inconclusive": 0.1105
+      }
+    },
+    {
+      "changed": "duration_ms",
+      "pattern": "uniform",
+      "times_margin": 2.0,
+      "true_harm": 0.5,
+      "gate": {
+        "pass": 0.0,
+        "regression": 1.0,
+        "inconclusive": 0.0
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 1.0,
+        "inconclusive": 0.0
+      }
+    },
+    {
+      "changed": "success_rate",
       "pattern": "concentrated",
-      "true_drop": 0.0594,
-      "pass": 0.1,
-      "regression": 0.413,
-      "inconclusive": 0.487
+      "times_margin": 0.5,
+      "true_harm": 0.0594,
+      "gate": {
+        "pass": 0.097,
+        "regression": 0.0,
+        "inconclusive": 0.903
+      },
+      "metric_alone": {
+        "pass": 0.0975,
+        "regression": 0.0,
+        "inconclusive": 0.9025
+      }
     },
     {
+      "changed": "success_rate",
       "pattern": "concentrated",
-      "true_drop": 0.099,
-      "pass": 0.0,
-      "regression": 0.845,
-      "inconclusive": 0.155
+      "times_margin": 1.0,
+      "true_harm": 0.099,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.0,
+        "inconclusive": 1.0
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.0,
+        "inconclusive": 1.0
+      }
     },
     {
+      "changed": "success_rate",
       "pattern": "concentrated",
-      "true_drop": 0.1583,
-      "pass": 0.0,
-      "regression": 0.999,
-      "inconclusive": 0.001
+      "times_margin": 1.5,
+      "true_harm": 0.1583,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.043,
+        "inconclusive": 0.957
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.043,
+        "inconclusive": 0.957
+      }
     },
     {
+      "changed": "success_rate",
       "pattern": "concentrated",
-      "true_drop": 0.1979,
-      "pass": 0.0,
-      "regression": 1.0,
-      "inconclusive": 0.0
-    },
-    {
-      "pattern": "concentrated",
-      "true_drop": 0.2573,
-      "pass": 0.0,
-      "regression": 1.0,
-      "inconclusive": 0.0
+      "times_margin": 2.0,
+      "true_harm": 0.1979,
+      "gate": {
+        "pass": 0.0,
+        "regression": 0.466,
+        "inconclusive": 0.534
+      },
+      "metric_alone": {
+        "pass": 0.0,
+        "regression": 0.466,
+        "inconclusive": 0.534
+      }
     }
   ]
 }

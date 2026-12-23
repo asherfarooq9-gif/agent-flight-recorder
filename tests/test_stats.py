@@ -1,4 +1,5 @@
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -104,6 +105,28 @@ def test_noisy_small_drop_is_inconclusive_not_called_a_regression() -> None:
     # 3 of 40 scenarios fail before, a different 4 of 40 after: too noisy to call either way.
     report = evaluate(failing_when(1, 13), failing_when(0, 10), Policy(success_margin=0.10))
     assert metric(report, "success_rate").verdict is Verdict.INCONCLUSIVE
+
+
+def shifted(ratio: float, *, noise: float = 0.0) -> list[RunResult]:
+    """Same runs as `runs(1.0)` but every cost is multiplied, by scenario-dependent noise too."""
+    return [
+        replace(r, cost_usd=0.01 * ratio * (1 + noise * (-1) ** int(r.scenario_id[1:])))
+        for r in runs(1.0)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ratio", "noise", "expected"),
+    [
+        (1.05, 0.0, Verdict.PASS),  # surely worse, surely inside the 15% margin
+        (1.14, 0.2, Verdict.INCONCLUSIVE),  # surely worse, but on both sides of the margin
+        (1.40, 0.2, Verdict.REGRESSION),  # surely beyond the margin
+    ],
+)
+def test_regression_means_beyond_the_margin(ratio: float, noise: float, expected: Verdict) -> None:
+    result = metric(evaluate(shifted(1.0), shifted(ratio, noise=noise), Policy()), "cost_usd")
+    assert result.low > 0
+    assert result.verdict is expected
 
 
 def test_no_runs_at_all_is_inconclusive() -> None:

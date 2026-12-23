@@ -96,6 +96,7 @@ export const report: GateReport = {
   verdict: "regression",
   scenarios: 48,
   problems: [],
+  policy: { confidence: 0.95, min_scenarios: 40 },
   metrics: [
     {
       name: "success_rate",

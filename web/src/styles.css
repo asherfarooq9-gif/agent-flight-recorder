@@ -92,6 +92,7 @@ pre { margin: 0; padding: var(--space-md); border-radius: var(--radius-pill); ba
 
 .notice { display: grid; justify-items: start; gap: var(--space-md); padding-block: var(--space-xl); }
 .problem { color: var(--color-bad); }
+.notice + .help, section > .help { margin-block: var(--space-md); }
 .help { font-size: var(--text-sm); color: var(--color-muted); }
 .loading { display: grid; gap: var(--space-sm); margin-top: var(--space-lg); }
 .skeleton { height: 32px; border-radius: var(--radius-pill); background: var(--color-paper-2); animation: breathe 1.4s var(--ease-in-out) infinite alternate; }

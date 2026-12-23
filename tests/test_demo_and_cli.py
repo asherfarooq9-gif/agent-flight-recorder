@@ -109,3 +109,12 @@ def test_demo_suite_fails_when_the_server_refuses_the_spans(
     monkeypatch.setenv("AFR_INGEST_KEY", "not-the-right-key")
     assert main(["demo-suite", "--agent-version", "1.0.0", "--trials", "1"]) == 3
     assert "not stored" in capsys.readouterr().err
+
+
+def test_comparing_a_version_with_itself_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("AFR_URL", "http://recorder.test")
+    monkeypatch.setenv("AFR_READ_KEY", READ_KEY)
+    assert gate("1.0.0") == 3
+    assert "same version" in capsys.readouterr().err
