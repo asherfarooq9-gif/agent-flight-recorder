@@ -112,6 +112,9 @@ def _python_value(value: AnyValue) -> Any:
     if kind == "kvlist_value":
         return _python_dict(value.kvlist_value.values)
     if kind == "bytes_value":
+        # Readable bytes are treated as text, because base64 would hide a secret from the rules.
+        with suppress(UnicodeDecodeError):
+            return value.bytes_value.decode()
         return base64.b64encode(value.bytes_value).decode()
     return getattr(value, kind)
 
@@ -241,9 +244,10 @@ class Mapper:
         A plain hash of a phone number could be reversed by guessing; a keyed one cannot.
         """
         tool = _text(raw, semconv.TOOL_NAME)
-        if tool is None or semconv.TOOL_ARGUMENTS not in raw:
+        # The SDK sends its own fingerprint instead of the arguments when content capture is off.
+        arguments = raw.get(semconv.TOOL_ARGUMENTS, raw.get(semconv.TOOL_FINGERPRINT))
+        if tool is None or arguments is None:
             return None
-        arguments = raw[semconv.TOOL_ARGUMENTS]
         if isinstance(arguments, str):
             # Free-text arguments are not JSON and are compared as they are.
             with suppress(ValueError, RecursionError):

@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from google.protobuf import json_format
 
+from agent_flight_recorder import semconv
 from agent_flight_recorder.server.otlp import (
     InvalidPayload,
     Mapper,
@@ -133,3 +134,14 @@ def test_invalid_spans_are_rejected_without_losing_the_good_ones(bad) -> None:  
     records, rejected = mapped(bad, span(9))
     assert [item.span_id for item in records] == [f"{9:016x}"]
     assert len(rejected) == 1
+
+
+def test_loops_stay_visible_when_the_sdk_sends_only_a_fingerprint() -> None:
+    def signature(fingerprint: str) -> str | None:
+        attributes = {semconv.TOOL_FINGERPRINT.replace(".", "__"): fingerprint}
+        [item], _ = mapped(span(1, gen_ai__tool__name="lookup", **attributes))
+        return item.tool_signature
+
+    assert signature("a") is not None
+    assert signature("a") == signature("a")
+    assert signature("a") != signature("b")

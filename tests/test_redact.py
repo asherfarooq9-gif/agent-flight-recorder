@@ -1,10 +1,17 @@
 import json
+import time
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agent_flight_recorder.server.redact import redact_attributes, redact_text
+from agent_flight_recorder.server.redact import (
+    MAX_SCAN_CHARS,
+    MAX_VALUE_CHARS,
+    TRUNCATED,
+    redact_attributes,
+    redact_text,
+)
 
 # Fake secrets are assembled at run time so secret scanners do not flag this file.
 OPENAI_KEY = "sk-" + "a1B2c3D4" * 5
@@ -104,3 +111,85 @@ def test_redaction_is_idempotent(text: str) -> None:
 @given(st.text(alphabet=st.characters(max_codepoint=0x2FF), max_size=60))
 def test_email_never_survives_any_surrounding_text(noise: str) -> None:
     assert "jane@example.com" not in redact_text(f"{noise} jane@example.com {noise}")
+
+
+LEAKS = [
+    ' {"password":"hunter2"}',
+    'args: {"password":"hunter2"}',
+    "err {'password': 'hunter2'}",
+    "err {'password': b'hunter2'}",
+    r"call({\"password\": \"hunter2\"})",
+    r'log "{\\\"db_password\\\":\\\"hunter2\\\"}"',
+    r'x {"password":"a\"b hunter2"}',
+    'x {"password":"two words hunter2"}',
+    'x {"password":"never closed hunter2',
+    'x {"credentials": {"user": "hunter2"}, "a": 1}',
+    'x {"password": ["a", "hunter2"]}',
+    "client_secret=hunter2",
+    "Config(api_key='hunter2')",
+    "Authorization: Token hunter2",
+    "Cookie: theme=dark; sid=hunter2",
+    'password=hun"hunter2',
+    "accessToken: hunter2",
+]
+
+
+@pytest.mark.parametrize("text", LEAKS)
+def test_named_secrets_inside_text_are_removed(text: str) -> None:
+    once = redact_text(text)
+    assert "hunter2" not in once
+    assert redact_text(once) == once
+
+
+@pytest.mark.parametrize(
+    "harmless",
+    [
+        "max_tokens: 512, input_tokens=12",
+        "{'order': 'A-1', 'tokens': 12}",
+        "the secretary: Jane wrote 'hello'",
+        "tokenizer: fast",
+        "password reset was requested",
+        "refund {'order_id': 'A-1003', 'note': \"it's late\"} denied",
+    ],
+)
+def test_similar_looking_text_is_kept(harmless: str) -> None:
+    assert redact_text(harmless) == harmless
+
+
+def test_rest_of_the_text_survives_next_to_a_secret() -> None:
+    cleaned = redact_text("err {'password': 'hunter2', 'order': 'A-1'} at step 4")
+    assert cleaned == "err {'password': '[SECRET]', 'order': 'A-1'} at step 4"
+
+
+HOSTILE = [
+    "password",
+    "password:'",
+    '\\"password',
+    "a@",
+    "eyJ",
+    "4 1 ",
+    "://a:",
+    "x-",
+    '{"token":[',
+]
+
+
+@pytest.mark.parametrize("piece", HOSTILE)
+def test_huge_hostile_text_is_cheap(piece: str) -> None:
+    text = piece * (4_000_000 // len(piece))
+    started = time.process_time()
+    assert len(redact_text(text)) <= MAX_VALUE_CHARS + len(TRUNCATED)
+    assert time.process_time() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [JWT, OPENAI_KEY, "jane.doe@example.com", "4111 1111 1111 1111", "password='hunter2 is it'"],
+)
+def test_a_secret_across_the_scan_cut_does_not_leak(secret: str) -> None:
+    # Many long keys shrink to short labels, so the end of the scanned part reaches the output.
+    filler = ("sk-" + "a" * 500 + " ") * 100
+    for cut in range(1, len(secret)):
+        start = MAX_SCAN_CHARS - cut
+        cleaned = redact_text(filler[: start - 1] + " " + secret + " tail" * 100)
+        assert secret[: max(cut, 6)][:6] not in cleaned

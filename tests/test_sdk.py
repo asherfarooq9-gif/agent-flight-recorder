@@ -8,7 +8,7 @@ from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
-from agent_flight_recorder import Recorder
+from agent_flight_recorder import Recorder, semconv
 
 
 @pytest.fixture
@@ -122,3 +122,22 @@ def test_spans_the_server_refused_are_counted_and_do_not_break_the_agent() -> No
         pass
     recorder.flush()
     assert recorder.lost_spans == 2
+
+
+def test_without_content_equal_calls_still_share_a_fingerprint() -> None:
+    def fingerprints() -> list[object]:
+        exporter = InMemorySpanExporter()
+        recorder = Recorder(
+            agent_name="bot", agent_version="v1", exporter=exporter, capture_content=False
+        )
+        lookup = recorder.tool(lambda order: order)
+        for order in ("A-1", "A-1", "A-2"):
+            lookup(order)
+        recorder.flush()
+        spans = exporter.get_finished_spans()
+        return [(item.attributes or {})[semconv.TOOL_FINGERPRINT] for item in spans]
+
+    first, second, other = fingerprints()
+    assert first == second != other
+    # The key is random per recorder, so the value cannot be guessed from a list of orders.
+    assert fingerprints()[0] != first

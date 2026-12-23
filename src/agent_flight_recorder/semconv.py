@@ -26,5 +26,6 @@ EVALUATION_EVENT = "gen_ai.evaluation.result"
 EVALUATION_NAME = "gen_ai.evaluation.name"
 EVALUATION_SCORE = "gen_ai.evaluation.score.value"
 
+TOOL_FINGERPRINT = "afr.tool.call.fingerprint"
 SCENARIO_ID = "afr.scenario.id"
 TRIAL = "afr.trial"

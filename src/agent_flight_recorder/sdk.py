@@ -4,9 +4,11 @@ Recording never breaks the agent: exports happen in the background and export er
 """
 
 import functools
+import hmac
 import inspect
 import json
 import os
+import secrets
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -80,6 +82,7 @@ class Recorder:
         self._agent = {semconv.AGENT_NAME: agent_name, semconv.AGENT_VERSION: agent_version}
         self._capture_content = capture_content
         self._clock = clock
+        self._fingerprint_key = secrets.token_bytes(32)
         self._exporter = _CountingExporter(exporter or _http_exporter(url, api_key))
         self._provider = TracerProvider(resource=Resource.create({"service.name": agent_name}))
         self._provider.add_span_processor(BatchSpanProcessor(self._exporter))
@@ -117,10 +120,15 @@ class Recorder:
                 semconv.OPERATION: semconv.OP_TOOL,
                 semconv.TOOL_NAME: name,
             }
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            arguments = _to_text(dict(bound.arguments))
             if self._capture_content:
-                bound = signature.bind(*args, **kwargs)
-                bound.apply_defaults()
-                attributes[semconv.TOOL_ARGUMENTS] = _to_text(dict(bound.arguments))
+                attributes[semconv.TOOL_ARGUMENTS] = arguments
+            else:
+                # Enough to see the same call repeated, useless for finding out what was sent.
+                digest = hmac.new(self._fingerprint_key, arguments.encode(), "sha256")
+                attributes[semconv.TOOL_FINGERPRINT] = digest.hexdigest()
             return self._span(f"{semconv.OP_TOOL} {name}", attributes)
 
         def finish(span: Span, result: Any) -> Any:
