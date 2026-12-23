@@ -1,7 +1,7 @@
 # What each index buys
 
 PostgreSQL 16.2, 60,000 synthetic runs, 480,000 synthetic spans over 30 daily partitions, warm cache.
-Made by `uv run python scripts/explain_indexes.py --out reports/explain.md`.
+Made by `uv run python scripts/explain_indexes.py`.
 
 | Query | Index | With (ms) | Without (ms) |
 |---|---|---:|---:|

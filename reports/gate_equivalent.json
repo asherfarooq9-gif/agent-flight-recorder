@@ -1,0 +1,62 @@
+{
+  "agent": "support-desk",
+  "baseline": "1.0.0",
+  "candidate": "1.1.0",
+  "policy": {
+    "success_margin": 0.1,
+    "flagged_margin": 0.1,
+    "cost_margin": 0.15,
+    "duration_margin": 0.25,
+    "confidence": 0.95,
+    "min_scenarios": 40
+  },
+  "verdict": "pass",
+  "scenarios": 48,
+  "metrics": [
+    {
+      "name": "success_rate",
+      "baseline": 0.9458333333333333,
+      "candidate": 0.9333333333333332,
+      "delta": -0.012500000000000004,
+      "low": -0.04769400573543152,
+      "high": 0.02269400573543151,
+      "limit": -0.1,
+      "is_relative": false,
+      "verdict": "pass"
+    },
+    {
+      "name": "flagged_rate",
+      "baseline": 0.0,
+      "candidate": 0.0,
+      "delta": 0.0,
+      "low": 0.0,
+      "high": 0.0,
+      "limit": 0.1,
+      "is_relative": false,
+      "verdict": "pass"
+    },
+    {
+      "name": "cost_usd",
+      "baseline": 0.005401324999999999,
+      "candidate": 0.0054045,
+      "delta": -0.0011094435510842493,
+      "low": -0.025072081842951833,
+      "high": 0.023442169600578436,
+      "limit": 0.15,
+      "is_relative": true,
+      "verdict": "pass"
+    },
+    {
+      "name": "duration_ms",
+      "baseline": 2672.079420833333,
+      "candidate": 2674.5177583333334,
+      "delta": -0.0019231572008458523,
+      "low": -0.030078503095629375,
+      "high": 0.027049495563601846,
+      "limit": 0.25,
+      "is_relative": true,
+      "verdict": "pass"
+    }
+  ],
+  "problems": []
+}
