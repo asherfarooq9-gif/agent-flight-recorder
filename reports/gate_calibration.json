@@ -1,0 +1,87 @@
+{
+  "simulated": true,
+  "scenarios": 48,
+  "trials": 5,
+  "baseline_success": 0.95,
+  "margin": 0.1,
+  "repeats": 2000,
+  "rows": [
+    {
+      "pattern": "uniform",
+      "true_drop": 0.0,
+      "pass": 0.9995,
+      "regression": 0.0005,
+      "inconclusive": 0.0
+    },
+    {
+      "pattern": "uniform",
+      "true_drop": 0.05,
+      "pass": 0.663,
+      "regression": 0.337,
+      "inconclusive": 0.0
+    },
+    {
+      "pattern": "uniform",
+      "true_drop": 0.1,
+      "pass": 0.0505,
+      "regression": 0.9465,
+      "inconclusive": 0.003
+    },
+    {
+      "pattern": "uniform",
+      "true_drop": 0.15,
+      "pass": 0.001,
+      "regression": 0.999,
+      "inconclusive": 0.0
+    },
+    {
+      "pattern": "uniform",
+      "true_drop": 0.2,
+      "pass": 0.0,
+      "regression": 1.0,
+      "inconclusive": 0.0
+    },
+    {
+      "pattern": "uniform",
+      "true_drop": 0.25,
+      "pass": 0.0,
+      "regression": 1.0,
+      "inconclusive": 0.0
+    },
+    {
+      "pattern": "concentrated",
+      "true_drop": 0.0594,
+      "pass": 0.1,
+      "regression": 0.413,
+      "inconclusive": 0.487
+    },
+    {
+      "pattern": "concentrated",
+      "true_drop": 0.099,
+      "pass": 0.0,
+      "regression": 0.845,
+      "inconclusive": 0.155
+    },
+    {
+      "pattern": "concentrated",
+      "true_drop": 0.1583,
+      "pass": 0.0,
+      "regression": 0.999,
+      "inconclusive": 0.001
+    },
+    {
+      "pattern": "concentrated",
+      "true_drop": 0.1979,
+      "pass": 0.0,
+      "regression": 1.0,
+      "inconclusive": 0.0
+    },
+    {
+      "pattern": "concentrated",
+      "true_drop": 0.2573,
+      "pass": 0.0,
+      "regression": 1.0,
+      "inconclusive": 0.0
+    }
+  ]
+}
