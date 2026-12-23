@@ -139,6 +139,10 @@ class DemoAgent:
         self._recorder.flush()
         return is_right
 
+    @property
+    def lost_spans(self) -> int:
+        return self._recorder.lost_spans
+
     def close(self) -> None:
         self._recorder.close()
 

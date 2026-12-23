@@ -148,6 +148,10 @@ def _demo_suite(args: argparse.Namespace) -> int:
         ]
     finally:
         agent.close()
+    if agent.lost_spans:
+        raise CommandError(
+            f"{agent.lost_spans} spans were not stored; check AFR_URL and AFR_INGEST_KEY"
+        )
     print(f"version {args.agent_version}: {sum(results)}/{len(results)} runs correct (synthetic)")
     return 0
 

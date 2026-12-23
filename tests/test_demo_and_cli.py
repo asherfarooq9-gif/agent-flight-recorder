@@ -130,3 +130,12 @@ def test_migrate_command(clean_database: str, monkeypatch: pytest.MonkeyPatch) -
 def test_scenarios_are_varied_and_unique() -> None:
     assert len({scenario.id for scenario in SCENARIOS}) == len(SCENARIOS) == 48
     assert len({scenario.kind for scenario in SCENARIOS}) == 4
+
+
+@pytest.mark.usefixtures("server")
+def test_demo_suite_fails_when_the_server_refuses_the_spans(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("AFR_INGEST_KEY", "not-the-right-key")
+    assert main(["demo-suite", "--agent-version", "1.0.0", "--trials", "1"]) == 3
+    assert "not stored" in capsys.readouterr().err

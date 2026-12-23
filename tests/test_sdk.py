@@ -1,7 +1,10 @@
 import asyncio
 import json
+from collections.abc import Sequence
 
 import pytest
+from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
@@ -106,3 +109,16 @@ def test_missing_endpoint_is_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.delenv("AFR_URL", raising=False)
     with pytest.raises(ValueError, match="AFR_URL"):
         Recorder(agent_name="bot", agent_version="v1")
+
+
+class RefusingExporter(SpanExporter):
+    def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:  # noqa: ARG002
+        return SpanExportResult.FAILURE
+
+
+def test_spans_the_server_refused_are_counted_and_do_not_break_the_agent() -> None:
+    recorder = Recorder(agent_name="bot", agent_version="v1", exporter=RefusingExporter())
+    with recorder.run(), recorder.model_call("p", "m"):
+        pass
+    recorder.flush()
+    assert recorder.lost_spans == 2

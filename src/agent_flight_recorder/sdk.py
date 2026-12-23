@@ -8,7 +8,7 @@ import inspect
 import json
 import os
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any, ParamSpec, TypeVar, cast
 
@@ -16,8 +16,8 @@ from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http import Compression
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import Span, Status, StatusCode
 
 from agent_flight_recorder import semconv
@@ -80,10 +80,9 @@ class Recorder:
         self._agent = {semconv.AGENT_NAME: agent_name, semconv.AGENT_VERSION: agent_version}
         self._capture_content = capture_content
         self._clock = clock
+        self._exporter = _CountingExporter(exporter or _http_exporter(url, api_key))
         self._provider = TracerProvider(resource=Resource.create({"service.name": agent_name}))
-        self._provider.add_span_processor(
-            BatchSpanProcessor(exporter or _http_exporter(url, api_key))
-        )
+        self._provider.add_span_processor(BatchSpanProcessor(self._exporter))
         self._tracer = self._provider.get_tracer("agent_flight_recorder")
 
     @contextmanager
@@ -145,6 +144,11 @@ class Recorder:
 
         return wrapper
 
+    @property
+    def lost_spans(self) -> int:
+        """Spans the server did not accept. Recording never breaks the agent, so check this."""
+        return self._exporter.lost
+
     def flush(self) -> None:
         """Send everything recorded so far."""
         self._provider.force_flush()
@@ -164,6 +168,26 @@ class Recorder:
             raise
         finally:
             span.end(self._clock())
+
+
+class _CountingExporter(SpanExporter):
+    """Passes spans on and counts the ones that could not be delivered."""
+
+    def __init__(self, inner: SpanExporter) -> None:
+        self._inner = inner
+        self.lost = 0
+
+    def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+        result = self._inner.export(spans)
+        if result is not SpanExportResult.SUCCESS:
+            self.lost += len(spans)
+        return result
+
+    def shutdown(self) -> None:
+        self._inner.shutdown()
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return self._inner.force_flush(timeout_millis)
 
 
 def _http_exporter(url: str | None, api_key: str | None) -> SpanExporter:
