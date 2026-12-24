@@ -10,6 +10,24 @@ agent version is measurably worse than the current one.
 
 ![Comparison page: version 2.0.0 is blocked](docs/dashboard-compare.png)
 
+## Status
+
+**What I ran:**
+
+- Lint, type check, Python and web tests, dependency security checks, and a scan for secrets.
+- The full stack in GitHub Actions: the proof twice on the same database, the dashboard in a real browser (Chromium), and recovery after the database is lost.
+- An ingest speed measurement on a small shared machine.
+
+**What I did not run:**
+
+- No real language model. The demo agent is a scripted program.
+- No more than one server process, and no long-term use.
+- No browser other than Chromium.
+
+**What still needs real data or real keys:**
+
+- A real agent with a real model and its API key, to see how the release gate behaves on real failures.
+
 ## Measured result
 
 Each version ran the same 48 scenarios five times, 240 runs per version.
